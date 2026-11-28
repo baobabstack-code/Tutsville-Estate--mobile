@@ -453,10 +453,13 @@ fun TutsvilleApp(
 
   val showReportCase by viewModel.activeReportCaseDialog.collectAsState()
   if (showReportCase) {
-    val defaultLoc = currentTenant?.assignedPropertyUnit.orEmpty()
+    val defaultLoc = if (currentRole == UserRole.TENANT) {
+      viewModel.resolveAssignedUnitForTenant(currentTenant)
+    } else ""
     ReportCaseDialog(
       initialLocation = defaultLoc,
       isTenant = currentRole == UserRole.TENANT,
+      availableUnits = properties,
       caseDisciplines = estateConfigOptions.caseDisciplines,
       onSaveCaseDisciplines = if (currentRole == UserRole.MANAGER) {
         { viewModel.updateCaseDisciplines(it) }

@@ -93,6 +93,7 @@ internal fun openAttachedDocument(context: Context, doc: ContractDocumentMeta) {
 fun ReportCaseDialog(
   initialLocation: String = "",
   isTenant: Boolean = false,
+  availableUnits: List<PropertyItem> = emptyList(),
   caseDisciplines: List<String> = EstateConfigOptions.DEFAULT_CASE_DISCIPLINES,
   onSaveCaseDisciplines: ((List<String>) -> Unit)? = null,
   onDismiss: () -> Unit,
@@ -109,9 +110,18 @@ fun ReportCaseDialog(
   val effectiveDisciplines = remember(caseDisciplines) {
     caseDisciplines.ifEmpty { EstateConfigOptions.DEFAULT_CASE_DISCIPLINES }
   }
+  val residentLockedUnit = remember(isTenant, initialLocation) {
+    if (isTenant) initialLocation.trim().ifBlank { "Assigned Unit" } else ""
+  }
   var title by remember { mutableStateOf("") }
   var description by remember { mutableStateOf("") }
-  var location by remember(initialLocation) { mutableStateOf(initialLocation) }
+  var location by remember(isTenant, initialLocation) {
+    mutableStateOf(
+      if (isTenant) initialLocation.trim().ifBlank { "Assigned Unit" }
+      else initialLocation.trim().ifBlank { "Estate Wide" }
+    )
+  }
+  var locationExpanded by remember { mutableStateOf(false) }
   var selectedDiscipline by remember(effectiveDisciplines) {
     mutableStateOf(effectiveDisciplines.firstOrNull() ?: CaseCategory.PLUMBING.label)
   }
@@ -120,8 +130,6 @@ fun ReportCaseDialog(
   var priority by remember { mutableStateOf(CasePriority.MEDIUM) }
   var preferredDate by remember { mutableStateOf("") }
   var showPreferredDatePicker by remember { mutableStateOf(false) }
-
-  val isUnitLocked = isTenant && initialLocation.isNotBlank()
 
   if (showManageDisciplines && !isTenant && onSaveCaseDisciplines != null) {
     ManageOptionsSubDialog(
@@ -227,21 +235,126 @@ fun ReportCaseDialog(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        OutlinedTextField(
-          value = location,
-          onValueChange = { if (!isUnitLocked) location = it },
-          readOnly = isUnitLocked,
-          label = { Text("Location / Unit *") },
-          placeholder = { Text("e.g., Unit number or common area") },
-          supportingText = if (isUnitLocked) {
-            { Text("Pre-filled from your assigned residence", fontSize = 11.sp, color = TutsvilleSecondary) }
-          } else null,
-          singleLine = true,
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("case_location_input"),
-          shape = RoundedCornerShape(10.dp)
-        )
+        if (isTenant) {
+          Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = TutsvilleBackground,
+            border = BorderStroke(1.dp, TutsvilleOutline),
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("case_location_input")
+          ) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Icon(
+                imageVector = Icons.Default.Home,
+                contentDescription = "Assigned Unit",
+                tint = TutsvillePrimary,
+                modifier = Modifier.size(20.dp)
+              )
+              Spacer(modifier = Modifier.width(10.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = "Location / Assigned Unit",
+                  style = MaterialTheme.typography.labelSmall.copy(
+                    color = TutsvilleOnSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                  )
+                )
+                Text(
+                  text = residentLockedUnit,
+                  style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = TutsvillePrimary
+                  )
+                )
+                Text(
+                  text = "All cases are automatically tied to your assigned unit",
+                  style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 11.sp,
+                    color = TutsvilleSecondary
+                  )
+                )
+              }
+              Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = "Locked to assigned unit",
+                tint = TutsvilleOnSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+              )
+            }
+          }
+        } else {
+          ExposedDropdownMenuBox(
+            expanded = locationExpanded,
+            onExpandedChange = { locationExpanded = !locationExpanded },
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            OutlinedTextField(
+              value = location.ifBlank { "Estate Wide" },
+              onValueChange = {},
+              readOnly = true,
+              label = { Text("Location / Unit (Optional)") },
+              trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
+              supportingText = {
+                Text(
+                  text = "Choose an existing unit or leave on Estate Wide",
+                  fontSize = 11.sp,
+                  color = TutsvilleOnSurfaceVariant
+                )
+              },
+              singleLine = true,
+              modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                .fillMaxWidth()
+                .testTag("case_location_input"),
+              shape = RoundedCornerShape(10.dp)
+            )
+            ExposedDropdownMenu(
+              expanded = locationExpanded,
+              onDismissRequest = { locationExpanded = false }
+            ) {
+              DropdownMenuItem(
+                text = {
+                  Column {
+                    Text("Estate Wide (Default)", fontWeight = FontWeight.SemiBold)
+                    Text("General estate issue not tied to a single unit", fontSize = 11.sp, color = TutsvilleOnSurfaceVariant)
+                  }
+                },
+                leadingIcon = { Icon(Icons.Default.Apartment, contentDescription = null, tint = TutsvilleSecondary) },
+                onClick = {
+                  location = "Estate Wide"
+                  locationExpanded = false
+                }
+              )
+              availableUnits.forEach { prop ->
+                DropdownMenuItem(
+                  text = {
+                    Column {
+                      Text(prop.unitNumber, fontWeight = FontWeight.SemiBold)
+                      val residentHint = prop.assignedTenant?.name?.takeIf { it.isNotBlank() }
+                        ?.let { " · Resident: $it" } ?: " · ${prop.status.label}"
+                      Text(
+                        text = "${prop.pavilionWing.ifBlank { "Estate Wing" }}$residentHint",
+                        fontSize = 11.sp,
+                        color = TutsvilleOnSurfaceVariant
+                      )
+                    }
+                  },
+                  leadingIcon = { Icon(Icons.Default.Home, contentDescription = null, tint = TutsvillePrimary) },
+                  onClick = {
+                    location = prop.unitNumber
+                    locationExpanded = false
+                  }
+                )
+              }
+            }
+          }
+        }
 
         Spacer(modifier = Modifier.height(14.dp))
         Row(
@@ -376,19 +489,20 @@ fun ReportCaseDialog(
 
         Button(
           onClick = {
-            if (title.trim().length >= 3 && location.isNotBlank()) {
+            if (title.trim().length >= 3) {
+              val resolvedLoc = if (isTenant) residentLockedUnit else location.trim().ifBlank { "Estate Wide" }
               onSubmit(
                 title.trim(),
                 description.trim(),
                 CaseCategory.fromLabel(selectedDiscipline),
                 priority,
-                location.trim(),
+                resolvedLoc,
                 preferredDate.trim().takeIf { it.isNotBlank() },
                 selectedDiscipline
               )
             }
           },
-          enabled = title.trim().length >= 3 && location.isNotBlank(),
+          enabled = title.trim().length >= 3,
           shape = RoundedCornerShape(12.dp),
           colors = ButtonDefaults.buttonColors(containerColor = TutsvillePrimary),
           modifier = Modifier

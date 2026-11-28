@@ -375,6 +375,18 @@ class EstateViewModel(
     _snackbarMessage.value = "Syncing live data with Cloud Firestore..."
   }
 
+  fun resolveAssignedUnitForTenant(tenant: TenantProfile? = _currentTenant.value): String {
+    val activeEmail = (tenant?.email ?: _currentUserEmail.value)?.trim().orEmpty()
+    val assignedFromProp = properties.value.firstOrNull { prop ->
+      (!tenant?.assignedPropertyId.isNullOrBlank() && prop.id == tenant?.assignedPropertyId) ||
+        (activeEmail.isNotBlank() && prop.assignedTenant?.email.equals(activeEmail, ignoreCase = true))
+    }?.unitNumber
+    return tenant?.assignedPropertyUnit?.takeIf { it.isNotBlank() }
+      ?: assignedFromProp?.takeIf { it.isNotBlank() }
+      ?: tenant?.address?.takeIf { it.isNotBlank() }
+      ?: "Assigned Unit"
+  }
+
   fun submitNewCase(
     title: String,
     description: String,
@@ -397,10 +409,10 @@ class EstateViewModel(
       tenant?.email ?: _currentUserEmail.value
     } else null
 
-    val effectiveLocation = if (_currentRole.value == UserRole.TENANT && !tenant?.assignedPropertyUnit.isNullOrBlank()) {
-      tenant!!.assignedPropertyUnit!!
+    val effectiveLocation = if (_currentRole.value == UserRole.TENANT) {
+      resolveAssignedUnitForTenant(tenant)
     } else {
-      location
+      location.trim().ifBlank { "Estate Wide" }
     }
 
     val created = repository.reportCase(
@@ -428,7 +440,13 @@ class EstateViewModel(
     preferredDate: String? = null,
     categoryLabel: String = category.label
   ) {
-    repository.updateCase(caseId, title, description, location, category, priority, preferredDate, categoryLabel)
+    val effectiveLocation = if (_currentRole.value == UserRole.TENANT) {
+      val resolved = resolveAssignedUnitForTenant(_currentTenant.value)
+      if (resolved != "Assigned Unit") resolved else location.trim().ifBlank { "Assigned Unit" }
+    } else {
+      location.trim().ifBlank { "Estate Wide" }
+    }
+    repository.updateCase(caseId, title, description, effectiveLocation, category, priority, preferredDate, categoryLabel)
     _snackbarMessage.value = "Case updated"
   }
 

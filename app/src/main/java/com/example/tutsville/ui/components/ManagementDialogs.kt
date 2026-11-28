@@ -952,10 +952,14 @@ fun AddContractDialog(
   var counterparty by remember { mutableStateOf("") }
   var counterpartyManuallyEdited by remember { mutableStateOf(false) }
   var type by remember { mutableStateOf(ContractType.TENANT_LEASE) }
-  var unit by remember { mutableStateOf("") }
+  var unit by remember { mutableStateOf("Estate Wide") }
   var selectedTenantId by remember { mutableStateOf<String?>(null) }
   var selectedTenantEmail by remember { mutableStateOf<String?>(null) }
   var selectedPropertyId by remember { mutableStateOf<String?>(null) }
+  var tenantDropdownExpanded by remember { mutableStateOf(false) }
+  var useCustomTenantName by remember { mutableStateOf(false) }
+  var unitDropdownExpanded by remember { mutableStateOf(false) }
+  var useCustomUnitScope by remember { mutableStateOf(false) }
   var annualValue by remember { mutableStateOf("") }
   var startDate by remember { mutableStateOf("") }
   var expiryDate by remember { mutableStateOf("") }
@@ -967,6 +971,47 @@ fun AddContractDialog(
   var codeOfConductDoc by remember { mutableStateOf<ContractDocumentMeta?>(null) }
   var showStartPicker by remember { mutableStateOf(false) }
   var showExpiryPicker by remember { mutableStateOf(false) }
+
+  fun applyTenantSelection(t: com.example.tutsville.data.model.TenantProfile) {
+    selectedTenantId = t.id
+    selectedTenantEmail = t.email
+    useCustomTenantName = false
+    counterparty = t.fullName
+    counterpartyManuallyEdited = false
+    if (contactPerson.isBlank()) contactPerson = t.fullName
+    if (contactEmail.isBlank()) contactEmail = t.email
+
+    val resolvedUnit = t.assignedPropertyUnit?.takeIf { it.isNotBlank() }
+      ?: t.address.takeIf { it.isNotBlank() }
+    val matchedProp = properties.find { p ->
+      (!t.assignedPropertyId.isNullOrBlank() && p.id == t.assignedPropertyId) ||
+        (!resolvedUnit.isNullOrBlank() && p.unitNumber.equals(resolvedUnit, ignoreCase = true))
+    }
+    selectedPropertyId = matchedProp?.id ?: t.assignedPropertyId
+    val finalUnit = matchedProp?.unitNumber ?: resolvedUnit
+    if (!finalUnit.isNullOrBlank()) {
+      unit = finalUnit
+      useCustomUnitScope = properties.isNotEmpty() && matchedProp == null
+      if (matchedProp != null && annualValue.isBlank()) {
+        annualValue = matchedProp.monthlyRental
+      }
+      if (!titleManuallyEdited && title.isBlank()) {
+        title = "Residential Lease — $finalUnit"
+      }
+    }
+  }
+
+  fun applyUnitSelection(p: com.example.tutsville.data.model.PropertyItem) {
+    selectedPropertyId = p.id
+    unit = p.unitNumber
+    useCustomUnitScope = false
+    if (type == ContractType.TENANT_LEASE && annualValue.isBlank()) {
+      annualValue = p.monthlyRental
+    }
+    if (type == ContractType.TENANT_LEASE && !titleManuallyEdited && title.isBlank()) {
+      title = "Residential Lease — ${p.unitNumber}"
+    }
+  }
 
   val signedContractPicker = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.OpenDocument()
@@ -1092,7 +1137,12 @@ fun AddContractDialog(
           ContractType.values().forEach { ct ->
             FilterChip(
               selected = type == ct,
-              onClick = { type = ct },
+              onClick = {
+                type = ct
+                if (ct != ContractType.TENANT_LEASE) {
+                  useCustomTenantName = false
+                }
+              },
               label = { Text(ct.label, fontSize = 11.sp) }
             )
           }
@@ -1110,26 +1160,7 @@ fun AddContractDialog(
             tenants.forEach { t ->
               FilterChip(
                 selected = selectedTenantId == t.id,
-                onClick = {
-                  selectedTenantId = t.id
-                  selectedTenantEmail = t.email
-                  selectedPropertyId = t.assignedPropertyId
-                  if (!counterpartyManuallyEdited || counterparty.isBlank()) {
-                    counterparty = t.fullName
-                  }
-                  if (contactPerson.isBlank()) contactPerson = t.fullName
-                  if (contactEmail.isBlank()) contactEmail = t.email
-                  if (!t.assignedPropertyUnit.isNullOrBlank()) {
-                    unit = t.assignedPropertyUnit
-                    val prop = properties.find { p -> p.id == t.assignedPropertyId || p.unitNumber == t.assignedPropertyUnit }
-                    if (prop != null && annualValue.isBlank()) {
-                      annualValue = prop.monthlyRental
-                    }
-                    if (!titleManuallyEdited && title.isBlank()) {
-                      title = "Residential Lease — ${t.assignedPropertyUnit}"
-                    }
-                  }
-                },
+                onClick = { applyTenantSelection(t) },
                 label = { Text(t.fullName, fontSize = 11.sp) }
               )
             }
@@ -1174,16 +1205,7 @@ fun AddContractDialog(
             properties.forEach { p ->
               FilterChip(
                 selected = selectedPropertyId == p.id || unit.equals(p.unitNumber, ignoreCase = true),
-                onClick = {
-                  selectedPropertyId = p.id
-                  unit = p.unitNumber
-                  if (type == ContractType.TENANT_LEASE && annualValue.isBlank()) {
-                    annualValue = p.monthlyRental
-                  }
-                  if (type == ContractType.TENANT_LEASE && !titleManuallyEdited && title.isBlank()) {
-                    title = "Residential Lease — ${p.unitNumber}"
-                  }
-                },
+                onClick = { applyUnitSelection(p) },
                 label = { Text(p.unitNumber, fontSize = 11.sp) }
               )
             }
@@ -1206,24 +1228,188 @@ fun AddContractDialog(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (type == ContractType.TENANT_LEASE && tenants.isNotEmpty() && !useCustomTenantName) {
+          ExposedDropdownMenuBox(
+            expanded = tenantDropdownExpanded,
+            onExpandedChange = { tenantDropdownExpanded = !tenantDropdownExpanded },
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            OutlinedTextField(
+              value = counterparty,
+              onValueChange = {},
+              readOnly = true,
+              label = { Text("Tenant Name *") },
+              placeholder = { Text("Select registered tenant or enter unlisted") },
+              trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = tenantDropdownExpanded) },
+              singleLine = true,
+              modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                .fillMaxWidth()
+                .testTag("dropdown_contract_tenant"),
+              colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = TutsvillePrimary)
+            )
+            ExposedDropdownMenu(
+              expanded = tenantDropdownExpanded,
+              onDismissRequest = { tenantDropdownExpanded = false }
+            ) {
+              tenants.forEach { t ->
+                val subUnit = t.assignedPropertyUnit?.takeIf { it.isNotBlank() } ?: t.address.takeIf { it.isNotBlank() }
+                DropdownMenuItem(
+                  text = {
+                    Column {
+                      Text(t.fullName, fontWeight = FontWeight.SemiBold)
+                      val detail = listOfNotNull(subUnit, t.email.takeIf { it.isNotBlank() }).joinToString(" · ")
+                      if (detail.isNotBlank()) {
+                        Text(detail, fontSize = 11.sp, color = TutsvilleOnSurfaceVariant)
+                      }
+                    }
+                  },
+                  leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = TutsvillePrimary) },
+                  onClick = {
+                    applyTenantSelection(t)
+                    tenantDropdownExpanded = false
+                  }
+                )
+              }
+              DropdownMenuItem(
+                text = { Text("Enter Unlisted Tenant...", fontWeight = FontWeight.SemiBold, color = TutsvilleSecondary) },
+                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = TutsvilleSecondary) },
+                onClick = {
+                  selectedTenantId = null
+                  selectedTenantEmail = null
+                  useCustomTenantName = true
+                  counterpartyManuallyEdited = true
+                  tenantDropdownExpanded = false
+                }
+              )
+            }
+          }
+        } else {
           OutlinedTextField(
             value = counterparty,
             onValueChange = {
               counterparty = it
               counterpartyManuallyEdited = it.isNotBlank()
             },
-            label = { Text(if (type == ContractType.TENANT_LEASE) "Tenant Name *" else "Contractor / Partner *") },
-            placeholder = { Text("Contractor or tenant name") },
-            modifier = Modifier.weight(1.3f),
+            label = {
+              Text(
+                if (type == ContractType.TENANT_LEASE) "Tenant Name * (Manual)"
+                else "Contractor / Partner *"
+              )
+            },
+            placeholder = {
+              Text(
+                if (type == ContractType.TENANT_LEASE) "Enter unlisted tenant name"
+                else "Contractor or partner name"
+              )
+            },
+            trailingIcon = if (type == ContractType.TENANT_LEASE && tenants.isNotEmpty()) {
+              {
+                IconButton(
+                  onClick = { useCustomTenantName = false },
+                  modifier = Modifier.size(48.dp)
+                ) {
+                  Icon(Icons.Default.ArrowDropDown, contentDescription = "Pick from registered tenants", tint = TutsvillePrimary)
+                }
+              }
+            } else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("input_contract_counterparty"),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = TutsvillePrimary)
           )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        if (!useCustomUnitScope) {
+          ExposedDropdownMenuBox(
+            expanded = unitDropdownExpanded,
+            onExpandedChange = { unitDropdownExpanded = !unitDropdownExpanded },
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            OutlinedTextField(
+              value = unit.ifBlank { "Estate Wide" },
+              onValueChange = {},
+              readOnly = true,
+              label = { Text("Unit / Scope") },
+              trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitDropdownExpanded) },
+              singleLine = true,
+              modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                .fillMaxWidth()
+                .testTag("dropdown_contract_unit"),
+              colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = TutsvillePrimary)
+            )
+            ExposedDropdownMenu(
+              expanded = unitDropdownExpanded,
+              onDismissRequest = { unitDropdownExpanded = false }
+            ) {
+              DropdownMenuItem(
+                text = {
+                  Column {
+                    Text("Estate Wide (Default)", fontWeight = FontWeight.SemiBold)
+                    Text("Estate-wide SLA, warranty, or general agreement", fontSize = 11.sp, color = TutsvilleOnSurfaceVariant)
+                  }
+                },
+                leadingIcon = { Icon(Icons.Default.Apartment, contentDescription = null, tint = TutsvilleSecondary) },
+                onClick = {
+                  unit = "Estate Wide"
+                  selectedPropertyId = null
+                  unitDropdownExpanded = false
+                }
+              )
+              properties.forEach { p ->
+                DropdownMenuItem(
+                  text = {
+                    Column {
+                      Text(p.unitNumber, fontWeight = FontWeight.SemiBold)
+                      Text(
+                        text = "${p.pavilionWing.ifBlank { "Estate Wing" }} · ${p.status.label}",
+                        fontSize = 11.sp,
+                        color = TutsvilleOnSurfaceVariant
+                      )
+                    }
+                  },
+                  leadingIcon = { Icon(Icons.Default.Home, contentDescription = null, tint = TutsvillePrimary) },
+                  onClick = {
+                    applyUnitSelection(p)
+                    unitDropdownExpanded = false
+                  }
+                )
+              }
+              DropdownMenuItem(
+                text = { Text("Custom Scope...", fontWeight = FontWeight.SemiBold, color = TutsvilleSecondary) },
+                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = TutsvilleSecondary) },
+                onClick = {
+                  if (unit.equals("Estate Wide", ignoreCase = true)) {
+                    unit = ""
+                  }
+                  selectedPropertyId = null
+                  useCustomUnitScope = true
+                  unitDropdownExpanded = false
+                }
+              )
+            }
+          }
+        } else {
           OutlinedTextField(
             value = unit,
-            onValueChange = { unit = it },
-            label = { Text("Unit / Scope") },
-            placeholder = { Text("e.g. Unit 701") },
-            modifier = Modifier.weight(1f),
+            onValueChange = {
+              unit = it
+              selectedPropertyId = null
+            },
+            label = { Text("Unit / Scope (Custom)") },
+            placeholder = { Text("e.g. Lobby, Generator Room, Block B") },
+            trailingIcon = {
+              IconButton(
+                onClick = { useCustomUnitScope = false },
+                modifier = Modifier.size(48.dp)
+              ) {
+                Icon(Icons.Default.ArrowDropDown, contentDescription = "Pick from units or Estate Wide", tint = TutsvillePrimary)
+              }
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("input_contract_unit_custom"),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = TutsvillePrimary)
           )
         }

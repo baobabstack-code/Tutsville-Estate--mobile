@@ -565,7 +565,7 @@ class ExampleRobolectricTest {
       "Tenant drawer must not contain Units",
       tenantDrawerItems.none { it.title.equals("Units", ignoreCase = true) }
     )
-    assertEquals(listOf("Amenities", "Cases", "Advisories", "Calendar", "Contracts"), tenantDrawerItems.map { it.title })
+    assertEquals(listOf("Amenities", "Cases", "Announcements", "Calendar", "Contracts"), tenantDrawerItems.map { it.title })
 
     val repository = EstateRepository()
     val tenant = repository.createTenant(
@@ -605,18 +605,21 @@ class ExampleRobolectricTest {
     viewModel.revokeManagerInvite("partner.manager@example.com")
     assertTrue(repository.managerInvites.value.isEmpty())
 
-    // Facility without slots is rejected
+    // Optional-first facility without slots is allowed; booking remains blocked until slots are added
     viewModel.submitNewFacility(
       name = "Rooftop Tennis Court",
       tag = "Sports",
-      capacity = 4,
-      location = "Roof Deck",
-      description = "Floodlit court",
-      amenities = listOf("Ball Machine"),
+      capacity = 0,
+      location = "",
+      description = "",
+      amenities = emptyList(),
       slots = emptyList(),
-      rules = "Non-marking shoes only"
+      rules = ""
     )
-    assertTrue("Amenity without slots must not be created", repository.facilities.value.isEmpty())
+    assertTrue(
+      "Optional-first facility with name only should be created",
+      repository.facilities.value.any { it.name == "Rooftop Tennis Court" && it.allowedSlots.isEmpty() }
+    )
 
     // Legacy amenity with empty allowedSlots reports unconfigured instead of booked
     val legacyFac = repository.createFacility(
@@ -668,5 +671,68 @@ class ExampleRobolectricTest {
     viewModel.approveBooking(booking.id)
     assertTrue(viewModel.isSlotBooked(legacyFac.id, today, "08:00 AM - 10:00 AM"))
     assertFalse(viewModel.isSlotBooked(legacyFac.id, today, "06:00 PM - 08:00 PM"))
+  }
+
+  @Test
+  fun `test manager blank case location defaults to Estate Wide while resident cases lock to assigned unit`() {
+    val repository = EstateRepository()
+    val viewModel = EstateViewModel(repository)
+    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+    // 1. Manager submits a case with blank location -> defaults to Estate Wide
+    viewModel.submitNewCase(
+      title = "Perimeter Gate Sensor",
+      description = "Gate sensor intermittent",
+      category = CaseCategory.SECURITY,
+      priority = CasePriority.MEDIUM,
+      location = ""
+    )
+    val managerCase = repository.cases.value.first()
+    assertEquals("Estate Wide", managerCase.location)
+
+    // 2. Assign resident to Unit 408
+    val unit408 = repository.listProperty(
+      unitNumber = "Unit 408",
+      architecture = PropertyArchitecture(2, 2.0f, 120, "2 Story", "Park", sqMeters = 120),
+      amenities = emptyList(),
+      monthlyRental = "$3,900 / mo"
+    )
+    val tenant = repository.createTenant(
+      fullName = "Alex Vance",
+      email = "alex.vance@example.com",
+      phone = "+1 (555) 700-1122",
+      emergencyContactName = "Morgan Vance",
+      emergencyContactPhone = "+1 (555) 700-3344"
+    )
+    val today = EstateDateUtils.todayDisplay()
+    repository.assignTenantToPropertyById(tenant.id, unit408.id, today, EstateDateUtils.addMonthsDisplay(today, 12))
+
+    viewModel.setUserEmail(tenant.email)
+    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    assertEquals(UserRole.TENANT, viewModel.currentRole.value)
+    assertEquals("Unit 408", viewModel.resolveAssignedUnitForTenant())
+
+    // 3. Resident reporting or updating a case cannot choose another location
+    viewModel.submitNewCase(
+      title = "Balcony Drain Slow",
+      description = "Standing water after rain",
+      category = CaseCategory.PLUMBING,
+      priority = CasePriority.LOW,
+      location = "Unit 999"
+    )
+    val tenantCase = repository.cases.value.first { it.title == "Balcony Drain Slow" }
+    assertEquals("Unit 408", tenantCase.location)
+
+    viewModel.updateCase(
+      caseId = tenantCase.id,
+      title = "Balcony Drain Blocked",
+      description = "Standing water after rain",
+      location = "Unit 999",
+      category = CaseCategory.PLUMBING,
+      priority = CasePriority.HIGH
+    )
+    val updatedTenantCase = repository.cases.value.first { it.id == tenantCase.id }
+    assertEquals("Unit 408", updatedTenantCase.location)
+    assertEquals("Balcony Drain Blocked", updatedTenantCase.title)
   }
 }

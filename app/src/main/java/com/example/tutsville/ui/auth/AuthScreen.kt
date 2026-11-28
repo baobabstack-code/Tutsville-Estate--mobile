@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -140,7 +141,7 @@ fun AuthScreen(
               elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
               modifier = Modifier
                 .fillMaxWidth()
-                .height(190.dp)
+                .height(160.dp)
                 .border(1.2.dp, GoldAccent.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
                 .testTag("auth_hero_logo_card")
             ) {
@@ -168,14 +169,15 @@ fun AuthScreen(
               elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
               modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .aspectRatio(4f / 3f)
                 .clip(RoundedCornerShape(16.dp))
                 .testTag("estate_scenic_photo_card")
             ) {
               Image(
                 painter = painterResource(id = R.drawable.tutsville_estate_scenic),
-                contentDescription = "Tutsville Estate Residences & Grounds",
+                contentDescription = "Tutsville Estate Clubhouse, Pool & Residences",
                 contentScale = ContentScale.Crop,
+                alignment = BiasAlignment(0f, 0.35f),
                 modifier = Modifier.fillMaxSize()
               )
             }
@@ -186,7 +188,7 @@ fun AuthScreen(
             modifier = Modifier
               .widthIn(max = 480.dp)
               .fillMaxWidth()
-              .padding(top = 24.dp, bottom = 4.dp),
+              .padding(top = 16.dp, bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
           ) {
             Text(

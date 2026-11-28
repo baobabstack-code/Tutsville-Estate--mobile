@@ -37,6 +37,7 @@ fun CasesTableScreen(
   modifier: Modifier = Modifier
 ) {
   val cases by viewModel.cases.collectAsState()
+  val properties by viewModel.properties.collectAsState()
   val estateConfigOptions by viewModel.estateConfigOptions.collectAsState()
   val currentRole by viewModel.currentRole.collectAsState()
   val currentTenant by viewModel.currentTenant.collectAsState()
@@ -491,7 +492,19 @@ fun CasesTableScreen(
     editingCase?.let { c ->
       var title by remember(c.id) { mutableStateOf(c.title) }
       var desc by remember(c.id) { mutableStateOf(c.description) }
-      var loc by remember(c.id) { mutableStateOf(c.location) }
+      val resolvedTenantUnit = remember(currentRole, currentTenant, c.id) {
+        if (currentRole == UserRole.TENANT) {
+          val resolved = viewModel.resolveAssignedUnitForTenant(currentTenant)
+          if (resolved != "Assigned Unit") resolved else c.location.ifBlank { "Assigned Unit" }
+        } else ""
+      }
+      var loc by remember(c.id) {
+        mutableStateOf(
+          if (currentRole == UserRole.TENANT) resolvedTenantUnit
+          else c.location.ifBlank { "Estate Wide" }
+        )
+      }
+      var locationDropdownExpanded by remember { mutableStateOf(false) }
       var selectedDiscipline by remember(c.id) { mutableStateOf(c.effectiveCategoryLabel) }
       var disciplineDropdownExpanded by remember { mutableStateOf(false) }
       var showManageDisciplines by remember { mutableStateOf(false) }
@@ -504,7 +517,7 @@ fun CasesTableScreen(
       val disciplineOptions = remember(effectiveDisciplines, selectedDiscipline) {
         (effectiveDisciplines + selectedDiscipline).filter { it.isNotBlank() }.distinct()
       }
-      val isFormValid = title.trim().length >= 3 && loc.trim().isNotBlank()
+      val isFormValid = title.trim().length >= 3
 
       AlertDialog(
         onDismissRequest = { editingCase = null },
@@ -523,16 +536,67 @@ fun CasesTableScreen(
                 .fillMaxWidth()
                 .testTag("edit_case_title_input")
             )
-            OutlinedTextField(
-              value = loc,
-              onValueChange = { if (currentRole != UserRole.TENANT) loc = it },
-              readOnly = currentRole == UserRole.TENANT,
-              label = { Text("Unit / Location *") },
-              singleLine = true,
-              modifier = Modifier
-                .fillMaxWidth()
-                .testTag("edit_case_location_input")
-            )
+            if (currentRole == UserRole.TENANT) {
+              OutlinedTextField(
+                value = resolvedTenantUnit,
+                onValueChange = {},
+                readOnly = true,
+                enabled = false,
+                label = { Text("Assigned Unit") },
+                trailingIcon = { Icon(Icons.Default.Lock, contentDescription = "Locked to assigned unit") },
+                singleLine = true,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("edit_case_location_input")
+              )
+            } else {
+              ExposedDropdownMenuBox(
+                expanded = locationDropdownExpanded,
+                onExpandedChange = { locationDropdownExpanded = !locationDropdownExpanded },
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                OutlinedTextField(
+                  value = loc.ifBlank { "Estate Wide" },
+                  onValueChange = {},
+                  readOnly = true,
+                  label = { Text("Unit / Location (Optional)") },
+                  trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationDropdownExpanded) },
+                  singleLine = true,
+                  modifier = Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                    .fillMaxWidth()
+                    .testTag("edit_case_location_input")
+                )
+                ExposedDropdownMenu(
+                  expanded = locationDropdownExpanded,
+                  onDismissRequest = { locationDropdownExpanded = false }
+                ) {
+                  val knownUnits = properties.map { it.unitNumber }
+                  if (loc.isNotBlank() && loc != "Estate Wide" && knownUnits.none { it.equals(loc, ignoreCase = true) }) {
+                    DropdownMenuItem(
+                      text = { Text("$loc (Current)") },
+                      onClick = { locationDropdownExpanded = false }
+                    )
+                  }
+                  DropdownMenuItem(
+                    text = { Text("Estate Wide (Default)") },
+                    onClick = {
+                      loc = "Estate Wide"
+                      locationDropdownExpanded = false
+                    }
+                  )
+                  properties.forEach { prop ->
+                    DropdownMenuItem(
+                      text = { Text("${prop.unitNumber} · ${prop.pavilionWing}") },
+                      onClick = {
+                        loc = prop.unitNumber
+                        locationDropdownExpanded = false
+                      }
+                    )
+                  }
+                }
+              }
+            }
             OutlinedTextField(
               value = desc,
               onValueChange = { if (currentRole != UserRole.MANAGER) desc = it },
