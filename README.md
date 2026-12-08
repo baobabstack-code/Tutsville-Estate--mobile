@@ -26,6 +26,8 @@
 - [5. Firebase Setup & Security Rules Guide](#5-firebase-setup--security-rules-guide)
 - [6. Local Build, Emulators & Unit Tests](#6-local-build-emulators--unit-tests)
 - [7. Repository Layout & Tech Stack](#7-repository-layout--tech-stack)
+- [8. Technical Account Transfer Runbook](./HANDOVER.md)
+- [9. Owner Handover & Sign-Off Checklist](./OWNER_HANDOVER_CHECKLIST.md)
 
 ---
 
@@ -265,6 +267,9 @@ All estate operational records reside in Cloud Firestore under a named database 
 
 > [!NOTE]
 > **Platform Capabilities Scope**: Signed contract and code-of-conduct documents are attached using Android's zero-permission **Storage Access Framework (`OpenDocument`)** with persistable local URI metadata (`ContractDocumentMeta`) rather than Firebase Cloud Storage. Phone alerts are delivered directly in-app via Android's `TutsvilleNotificationHelper` (`POST_NOTIFICATIONS` channel `tutsville_estate_alerts`) rather than external Firebase Cloud Functions / FCM push triggers.
+
+> [!TIP]
+> **Handing Over to the Estate Owner?** Use **[HANDOVER.md](./HANDOVER.md)** for the technical account-transfer steps (Google Play transfer, SHA-1/SHA-256 certificates, Firebase/Firestore setup, and signed `.aab` release) and **[OWNER_HANDOVER_CHECKLIST.md](./OWNER_HANDOVER_CHECKLIST.md)** for the owner-facing walkthrough and formal sign-off sheet.
 
 > [!IMPORTANT]
 > **API Keys & Secrets**: `.env.example` documents `GEMINI_API_KEY` as commented-out because Tutsville Estate does not use Gemini/LLM APIs at runtime. Leave `GEMINI_API_KEY` commented out unless intentionally extending the app with AI features, and never commit `google-services.json`, `.env`, or release keystores to public remotes.
