@@ -19,22 +19,39 @@ Use this checklist during the final handover meeting to confirm that all account
 
 ---
 
-## 1. Accounts, Ownership & Security Transfer
+## 1. Owner Pre-Transfer Setup — Create Google Play Organization Account
 
-Confirm every external account and secret is fully under the owner's control:
+> **Important Timeline Note**: Because you are registering a **Google Play Organization** account for your business/estate entity, start this section **1–4 weeks ahead of handover** so D-U-N-S and business verification are complete before the app transfer begins.
 
-- [ ] **Google Play Console Listing**: `com.aistudio.tutsville.kxpm` has been transferred to the owner's Google Play Developer account with Google Play App Signing active.
-- [ ] **Release Upload Keystore**: Owner has secured custody of the release upload keystore (`*.jks`) and passwords (or completed a Play Console Upload Key Reset) stored safely in an owner password vault—never in Git.
-- [ ] **Owner Firebase & Google Cloud Project**: Live app is connected to the owner's Firebase project with Google Sign-In enabled, OAuth Consent Screen published with owner branding/support email, and all required SHA-1/SHA-256 certificates registered.
-- [ ] **Clean Cloud Firestore Database**: Fresh empty production Firestore database is live on the owner's Firebase project with zero-trust `firestore.rules` deployed and passing automated rules tests.
-- [ ] **Root Estate Manager Email Swapped**: Owner's verified Google email is configured as the protected bootstrap manager; outgoing developer email is completely removed from code and rules.
-- [ ] **Source Code Repository**: Complete, clean Android source code (including `README.md`, `HANDOVER.md`, and automated test suites) has been pushed to the owner's private GitHub repository.
-- [ ] **Store Compliance Metadata**: Owner's Privacy Policy URL, support email, website, and Data Safety disclosures are updated in Google Play Console.
-- [ ] **Outgoing Developer Access Revoked**: Developer has been removed from Play Console, Firebase/GCP IAM, Firestore `/admins`, and GitHub (unless retained under a separate maintenance agreement).
+- [ ] **Dedicated Estate / Company Google Account**: Set up an organization-owned Google account (with 2-Step Verification enabled) to own Play Console and Firebase.
+- [ ] **D-U-N-S Number**: Obtain or confirm your business/estate entity's free 9-digit Dun & Bradstreet **D-U-N-S Number** (can take 5–30 business days if newly requested).
+- [ ] **Google Play Organization Registration**:
+  - [ ] Sign up at `play.google.com/console/signup` and select **An organization**.
+  - [ ] Ensure your Google Payments Profile legal business name and address match your D-U-N-S record **exact character-for-character**.
+  - [ ] Pay the **$25 USD one-time registration fee** and save the **Registration Transaction ID** from `pay.google.com` (required to transfer the app).
+  - [ ] Complete **Organization Identity Verification** (official business registration document, authorized representative government ID, business phone/email, and website domain).
+  - [ ] Confirm Play Console shows **Account Verified** and share your **Target Developer Account ID** and **Registration Transaction ID** with the developer to trigger the app transfer.
+  - *(Advantage: Verified Organization accounts skip the personal-account 12-tester / 14-day closed testing requirement.)*
 
 ---
 
-## 2. Live Walkthrough — Estate Manager Portal Acceptance
+## 2. Accounts, Ownership & Security Transfer
+
+Confirm every external account, source package, and secret is fully under the owner's control:
+
+- [ ] **Google Play Console Listing**: `com.aistudio.tutsville.kxpm` transferred into the owner's verified Google Play Organization account with Google Play App Signing active.
+- [ ] **Release Upload Keystore**: Owner has secured custody of the release upload keystore (`*.jks`) and passwords (or completed a Play Console Upload Key Reset) stored in an owner password vault—separate from the source code ZIP.
+- [ ] **Owner Firebase & Google Cloud Project**: Live app connected to the owner's Firebase project with Google Sign-In enabled, OAuth Consent Screen published with owner branding/support email, and all required SHA-1/SHA-256 certificates registered.
+- [ ] **Clean Cloud Firestore Database**: Fresh empty production Firestore database live on the owner's Firebase project with zero-trust `firestore.rules` deployed and verified.
+- [ ] **Root Estate Manager Email Swapped**: Owner's verified Google email configured as the protected root manager; outgoing developer email completely removed from code and rules.
+- [ ] **Clean Source Code ZIP Archive Delivered**: Owner has received the sanitized source code ZIP archive (`TutsvilleEstate-Source-Handover.zip`) containing the full Android project, Firestore rules/tests, `README.md`, `HANDOVER.md`, and `OWNER_HANDOVER_CHECKLIST.md` (with zero local caches or developer secrets).
+- [ ] *(Optional)* **Private GitHub Repository**: If the owner chooses to use GitHub, the sanitized source code has been pushed to a private repository owned by the estate/company.
+- [ ] **Store Compliance Metadata**: Owner's Privacy Policy URL, support email, website, and Data Safety disclosures updated in Google Play Console.
+- [ ] **Outgoing Developer Access Revoked**: Developer removed from Play Console, Firebase/GCP IAM, Firestore `/admins`, and optional GitHub repo (unless retained under a separate maintenance agreement).
+
+---
+
+## 3. Live Walkthrough — Estate Manager Portal Acceptance
 
 Sign in with the owner's root Manager Google account on an Android device installed from the owner's Play Store track and verify each module:
 
@@ -74,7 +91,7 @@ Sign in with the owner's root Manager Google account on an Android device instal
 
 ---
 
-## 3. Live Walkthrough — Resident Concierge Portal Acceptance
+## 4. Live Walkthrough — Resident Concierge Portal Acceptance
 
 Verify on a second Google account:
 
@@ -86,7 +103,7 @@ Verify on a second Google account:
 
 ---
 
-## 4. Day-1 Owner Launch Checklist (Initial Setup)
+## 5. Day-1 Owner Launch Checklist (Initial Setup)
 
 Recommended sequence for setting up the live estate on Day 1:
 
@@ -99,7 +116,7 @@ Recommended sequence for setting up the live estate on Day 1:
 
 ---
 
-## 5. Formal Handover & Acceptance Sign-Off
+## 6. Formal Handover & Acceptance Sign-Off
 
 By signing below, both parties confirm that ownership of the Tutsville Estate Android application, associated accounts, source code, and documentation has been transferred and verified according to the checklist above.
 

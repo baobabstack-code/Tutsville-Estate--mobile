@@ -1,11 +1,12 @@
 # Tutsville Estate — Technical Account Transfer & Handover Runbook
 
-This runbook documents **every technical action, credential, certificate fingerprint, database pointer, security rule, and release build step** required to transfer **Tutsville Estate** completely off the outgoing developer accounts and onto the owner's independent **Google Play Console**, **Firebase / Google Cloud**, and **GitHub** accounts with zero remaining links to the developer.
+This runbook documents **every technical action, credential, certificate fingerprint, database pointer, security rule, and release build step** required to transfer **Tutsville Estate** completely off the outgoing developer accounts and onto the owner's independent **Google Play Organization Console**, **Firebase / Google Cloud**, and **Clean ZIP Archive (plus optional GitHub)** setup with zero remaining links to the developer.
 
 > **Migration Scope Confirmed**
-> - **Google Play Path**: Transfer the existing Play Console app listing (`com.aistudio.tutsville.kxpm`) to the owner's Play Developer account (retains Play App Signing continuity and Closed Testing status).
+> - **Google Play Path**: Owner creates & verifies a new **Google Play Developer Organization account**, then receives the transferred Play Console app listing (`com.aistudio.tutsville.kxpm`) with Play App Signing continuity intact.
 > - **Database Path**: Provision a **clean, empty Cloud Firestore database** inside the owner's Firebase project (no test data migration).
-> - **Security Posture**: Remove all developer access (bootstrap admin email, IAM roles, Play Console permissions, GitHub access) once cutover is verified.
+> - **Source Code Path**: Deliver a sanitized **Clean ZIP Archive** as the primary handover package (with **Private GitHub Repository** clearly marked as optional).
+> - **Security Posture**: Remove all developer access (bootstrap admin email, IAM roles, Play Console permissions, and optional GitHub access) once cutover is verified.
 
 ---
 
@@ -26,20 +27,37 @@ Every identifier below is currently tied to the developer's environment and **mu
 
 ---
 
-## Gate 1 — Owner Account Prerequisites (Before Cutover Day)
+## Gate 1 — Owner Creates Google Play Organization Account & Prerequisites
 
-Confirm the owner has created and verified each of the following accounts before starting Gate 2:
+> [!WARNING]
+> **Start Early (1–4 Week Lead Time)**: Google Play **Organization** developer accounts require a verified **D-U-N-S Number** and business verification before an app transfer can begin. Start Step 1.1 immediately so it does not delay transfer day.
 
-- [ ] **Google Play Developer Account** (verified, active, paid registration, and in good standing) with:
-  - Target Developer Account Name & Email
-  - Target Developer Account ID
-  - Target Account Registration Transaction ID (from Google Payments Center)
-- [ ] **Google Cloud / Firebase Account** (same or dedicated Google Workspace / Gmail account) able to create a Firebase project.
+### 1.1 Create & Verify Owner's Google Play Organization Account
+- [ ] **Dedicated Estate / Company Google Account**: Create or designate an organization-owned Google account (e.g., `admin@tutsville.com` or dedicated estate Gmail) rather than a personal employee account. Enable **2-Step Verification (2FA)**.
+- [ ] **Obtain / Verify D-U-N-S Number**:
+  - Look up the business/estate entity's 9-digit **D-U-N-S Number** via Dun & Bradstreet (free for Apple/Google developers).
+  - If the entity does not have one yet, submit a free D-U-N-S request (processing typically takes **5–30 business days**).
+- [ ] **Register Google Play Console as an Organization**:
+  - Sign in at [play.google.com/console/signup](https://play.google.com/console/signup) and choose **An organization**.
+  - Create or select a **Google Payments Profile** whose legal business name and physical address match the D-U-N-S record **character-for-character**.
+  - Pay the **$25 USD one-time registration fee**.
+  - **Save the Registration Transaction ID** immediately from [pay.google.com](https://pay.google.com) (Google Play requires both accounts' Transaction IDs to transfer `com.aistudio.tutsville.kxpm`).
+- [ ] **Complete Organization Verification**:
+  - Submit official business registration documents and the authorized representative's government-issued ID.
+  - Verify the organization's public phone number, contact email, and official website domain.
+  - Wait for Google Play Console to show **Account Verified** and record:
+    - **Target Developer Account Name & Email**: `______________________________`
+    - **Target Developer Account ID**: `______________________________`
+    - **Target Registration Transaction ID**: `______________________________`
+  - *(Bonus: Verified Organization accounts are exempt from the personal-account 12-tester / 14-day closed testing requirement.)*
+
+### 1.2 Other Owner Account & Environment Prerequisites
+- [ ] **Google Cloud / Firebase Account**: Same or dedicated owner Google account able to create a Firebase project.
 - [ ] **Owner Bootstrap Manager Google Email**: The verified Google email that will be hardcoded as the protected root manager (can later invite unlimited co-managers from inside the app).
-- [ ] **Private GitHub Repository / Organization** where the owner will host the Android source code.
 - [ ] **Public Legal & Support Assets**:
   - Hosted **Privacy Policy URL** (owned by the estate / company)
-  - Official **Support Email** and optional website URL for the Google Play Store listing and GCP OAuth Consent Screen.
+  - Official **Support Email** and website URL for the Google Play Store listing and GCP OAuth Consent Screen.
+- [ ] *(Optional)* **Private GitHub Account / Organization**: Only needed if the owner wants cloud Git hosting in addition to the Clean ZIP archive.
 - [ ] **Owner Build Workstation Prerequisites** (for any engineer maintaining the app):
   - JDK 11+
   - Android SDK with `compileSdk 36.1` (`targetSdk 36`, `minSdk 24`)
@@ -217,21 +235,54 @@ Replace `baobabstack@gmail.com` with the owner's lowercase verified Google email
 
 ---
 
-## Gate 5 — Clean Git Repository Transfer & Signing Secret Hygiene
+## Gate 5 — Clean ZIP Source Code Handover, Signing Secrets & Optional GitHub
 
-- [ ] Export the project (via GitHub push or ZIP) to the **owner's private GitHub repository**.
-- [ ] Remove any developer/AI Studio export-only artifacts before pushing to the owner's clean repository:
-  - [ ] Remove `public/` (AI Studio chat attachment scratch folder — not referenced by Android builds).
-  - [ ] Remove `debug.keystore` / `debug.keystore.base64` (each developer workstation generates its own `~/.android/debug.keystore`, or keep a shared team debug keystore strictly inside the owner's org).
-  - [ ] Remove `.env` if present (confirm `.env.example` keeps `GEMINI_API_KEY` commented out since Tutsville Estate does not use Gemini APIs).
-  - [ ] Confirm `.gitignore` excludes `*.jks`, `*.keystore`, `my-upload-key.jks`, `.env`, `local.properties`, and `*-debug.log`.
-- [ ] Configure release signing environment variables on the owner's build machine or CI/CD (e.g., GitHub Actions Secrets) — **never commit keystores or passwords to Git**:
+### 5.1 Primary Delivery — Sanitized Clean ZIP Archive
+Prepare a clean, self-contained archive (e.g., `TutsvilleEstate-Source-v35.zip`) containing the owner-configured codebase:
+
+- [ ] **Verify Included Files**:
+  - `app/src/`, `app/build.gradle.kts`, `app/proguard-rules.pro`, and the owner's **new** `app/google-services.json`
+  - `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`
+  - `firestore.rules`, `firebase-blueprint.json`, `firebase.json`, `firestore.test.js`
+  - `README.md`, `HANDOVER.md`, `OWNER_HANDOVER_CHECKLIST.md`, `.env.example`, `.gitignore`
+- [ ] **Exclude All Developer / Build / Secret Artifacts Before Zipping**:
+  - [ ] Exclude `.gradle/`, `app/build/`, `.build-outputs/`, `.aistudio/`, `.git/`
+  - [ ] Exclude `public/` (AI Studio chat attachment scratch folder — not referenced by Android builds)
+  - [ ] Exclude `debug.keystore`, `debug.keystore.base64`, `.env`, `local.properties`, and `*-debug.log`
+  - [ ] **Exclude any `*.jks` / `*.keystore` release upload keystores** — transfer the upload keystore & passwords in a **separate encrypted vault / transfer channel**, never inside the source ZIP.
+- [ ] Example packaging command from the sanitized project root:
   ```bash
-  export KEYSTORE_PATH="/secure/path/to/tutsville-upload-key.jks"
-  export STORE_PASSWORD="<owner-store-password>"
-  export KEY_PASSWORD="<owner-key-password>"
+  zip -r TutsvilleEstate-Source-Handover.zip . \
+    -x ".git/*" ".gradle/*" "app/build/*" ".build-outputs/*" ".aistudio/*" \
+       "public/*" "*.jks" "*.keystore" "debug.keystore.base64" ".env" \
+       "local.properties" "*-debug.log"
   ```
-  - *(Note: `app/build.gradle.kts` reads `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` with `keyAlias = "upload"` automatically during release builds.)*
+- [ ] Confirm the owner receives and stores two separate encrypted backups:
+  1. `TutsvilleEstate-Source-Handover.zip` (clean source code + documentation)
+  2. Release upload keystore (`*.jks`) + `STORE_PASSWORD` + `KEY_PASSWORD` (inside owner's password manager / encrypted vault)
+
+### 5.2 Configure Release Signing Environment Variables
+On the owner's build workstation (or optional CI/CD), set these environment variables before running `gradle bundleRelease`:
+```bash
+export KEYSTORE_PATH="/secure/path/to/tutsville-upload-key.jks"
+export STORE_PASSWORD="<owner-store-password>"
+export KEY_PASSWORD="<owner-key-password>"
+```
+- *(Note: `app/build.gradle.kts` reads `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` with `keyAlias = "upload"` automatically during release builds, and `.gitignore` blocks `*.jks`, `*.keystore`, `my-upload-key.jks`, `.env`, and `local.properties`.)*
+
+### 5.3 *(Optional)* Push to Owner's Private GitHub Repository
+Only needed if the owner wants cloud version control on GitHub:
+- [ ] Owner creates a **Private** repository under their GitHub account/organization (e.g., `tutsville-estate-android`).
+- [ ] Push the sanitized source tree (confirming `*.jks`, `.env`, and `local.properties` are ignored):
+  ```bash
+  git init
+  git add .
+  git commit -m "Initial owner handover commit — Tutsville Estate"
+  git branch -M main
+  git remote add origin https://github.com/<OWNER_ORG>/tutsville-estate-android.git
+  git push -u origin main
+  ```
+- [ ] *(Optional)* If using GitHub Actions for builds, store the base64 keystore, `STORE_PASSWORD`, and `KEY_PASSWORD` strictly in **Repository Secrets**.
 
 ---
 
@@ -276,7 +327,7 @@ Complete only **after** Gate 6 is signed off by the owner:
 - [ ] **Owner Firestore Check**: Verify the outgoing developer email (`baobabstack@gmail.com`) does **not** exist in `/admins` or `/manager_invites` in the owner's Firebase project.
 - [ ] **Owner Play Console**: Remove outgoing developer from **Users and permissions**.
 - [ ] **Owner Firebase / GCP IAM**: Remove outgoing developer from **Project Settings → Users and permissions** and GCP IAM.
-- [ ] **Owner GitHub Repo**: Remove outgoing developer from repository collaborators (unless retained for ongoing maintenance).
+- [ ] *(If GitHub was used)* **Owner GitHub Repo**: Remove outgoing developer from repository collaborators (unless retained for ongoing maintenance).
 - [ ] **Decommission Old Developer Firebase Project**: Archive or delete `gen-lang-client-0434716598` once the owner confirms production stability so zero residual test infrastructure remains active.
 
 ---
@@ -285,11 +336,12 @@ Complete only **after** Gate 6 is signed off by the owner:
 
 | Deliverable | Owner Verified | Notes |
 | :--- | :---: | :--- |
+| Owner Google Play Organization Account Created & Verified | [ ] | D-U-N-S + $25 fee + Transaction ID saved |
 | Google Play Listing (`com.aistudio.tutsville.kxpm`) Transferred | [ ] | Play App Signing active |
-| Release Upload Keystore & Passwords Secured by Owner | [ ] | Stored off-Git in owner vault |
+| Release Upload Keystore & Passwords Secured by Owner | [ ] | Stored separately in owner vault |
 | Owner Firebase Project + Google Auth + All 3 SHA Pairs Configured | [ ] | Play Signing + Upload + Debug |
 | Clean Firestore Database + Deployed Zero-Trust `firestore.rules` | [ ] | 9/9 rules tests passing |
 | Bootstrap Admin Swapped to Owner Email (`baobabstack@gmail.com` removed) | [ ] | Verified via audit grep |
-| Clean Source Code Pushed to Owner's Private GitHub Repo | [ ] | Zero secrets in history |
+| Clean Source Code Delivered via ZIP Archive *(+ Optional Private GitHub)* | [ ] | Sanitized; zero dev secrets |
 | First Owner-Signed Release `.aab` Live & Smoke-Tested from Play Store | [ ] | Sign-In + CRUD verified |
 | Outgoing Developer Access Revoked Across All Services | [ ] | Full ownership transfer complete |
